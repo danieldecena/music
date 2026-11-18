@@ -60,12 +60,26 @@ def grid_mismatch(guitar: str, mix: str) -> str:
             f"The guitar chart starts at {g_start:.3f} s and the mix chart at {m_start:.3f} s "
             "(more than half a beat apart); bars would not line up. Nothing written."
         )
-    if abs(g_bpm - m_bpm) / m_bpm > 0.02:
+    # Each chart lays its bars from its own tempo and start, so a small tempo difference drifts:
+    # compare where the last bar begins in each (4/4), not the tempos.
+    n = len(_parse(mix)[1])
+    g_end = g_start + (n - 1) * 4 * 60 / g_bpm
+    m_end = m_start + (n - 1) * 4 * 60 / m_bpm
+    if abs(g_end - m_end) > 0.5 * 60 / m_bpm:
         return (
-            f"The guitar chart is {g_bpm:g} BPM and the mix chart {m_bpm:g} BPM "
-            "(more than 2% apart); bars would not line up. Nothing written."
+            f"The guitar chart's last bar starts at {g_end:.3f} s ({g_bpm:g} BPM) and the mix "
+            f"chart's at {m_end:.3f} s ({m_bpm:g} BPM), more than half a beat apart; bars would "
+            "drift out of line. Nothing written."
         )
     return ""
+
+
+def guitar_bar_count(guitar: str, mix: str) -> int:
+    """How many of the mix chart's bars the guitar chart plays a chord in (either half)."""
+    _, g_bars, g_mids = _parse(guitar)
+    return sum(
+        1 for bar in _parse(mix)[1] if g_bars.get(bar, "-") != "-" or g_mids.get(bar, "-") != "-"
+    )
 
 
 def combine(guitar: str, mix: str) -> str:
@@ -87,7 +101,9 @@ def combine(guitar: str, mix: str) -> str:
                 lines.append(f"{bar}.3\t{g_mids[bar]}")
         else:
             lines.append(f"{bar}\t{fallback(m_bars[bar])}")
-            if bar in m_mids:
+            if g_mids.get(bar, "-") != "-":
+                lines.append(f"{bar}.3\t{g_mids[bar]}")
+            elif bar in m_mids:
                 lines.append(f"{bar}.3\t{fallback(m_mids[bar])}")
     return "\n".join(lines) + "\n"
 
@@ -123,10 +139,17 @@ def main(argv: list[str]) -> int:
     if reason := grid_mismatch(g_text, mix_text):
         print(reason)
         return 1
+    from_guitar = guitar_bar_count(g_text, mix_text)
+    if from_guitar == 0:
+        print("Logic found no guitar chords in this chart; nothing written.")
+        return 1
     if not merged:
         backup.write_text(mix_text)
     song.write_text(combine(g_text, mix_text))
-    print(f"Wrote {song.name} (guitar first); the full-mix chart is {backup.name}.")
+    print(
+        f"Wrote {song.name} (guitar first, {from_guitar} of {m_n} bars from the guitar); "
+        f"the full-mix chart is {backup.name}."
+    )
     return 0
 
 
