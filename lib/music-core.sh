@@ -326,12 +326,17 @@ guitar_chords() {
   fi
   if ! grep -q "^# chords from Logic Pro Chord ID" "$chart"; then
     echo "First, Logic's chords for the full mix:"
-    logic_chords "$f" || return 1
+    # Not logic_chords: it would publish the unmerged full-mix chart, and stop on an unrelated song's publish failure.
+    "$MUSIC_DIR/.venv/bin/python" "$MUSIC_DIR/Scripts/logic_chords.py" --manual "$f" || return 1
   fi
   local stem="$MUSIC_DIR/Stems/htdemucs_6s/$name/guitar.wav"
   if [[ ! -f "$stem" ]]; then
     echo "Splitting out the guitar (a few minutes)..."
     separate_stems "$f" 6stem "$MUSIC_DIR/Stems" >/dev/null || return 1
+    if [[ ! -f "$stem" ]]; then
+      echo "The split finished but wrote no guitar.wav at $stem." >&2
+      return 1
+    fi
   fi
   local work="$MUSIC_DIR/Stems/guitar-check/$name" grid="${f:h}/$name chords (script).txt"
   [[ -f "$grid" ]] || grid="$chart"
