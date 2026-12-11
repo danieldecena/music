@@ -86,11 +86,11 @@
   `logic_get_status` returns cleanly against a running Logic (no -1728), so the
   app-name parametrization works end-to-end. The write/UI-scripting paths
   (build, bounce, track ops) remain unverified against a live session.
-  `logic_get_tempo` and `logic_get_key` now read **scoped Control Bar
-  selectors** (the "Tempo" AXSlider / "Key Signature" popup of the inner
-  Control Bar group), NOT `entire contents` — fixed in `c56acf3`, so the
-  old 10-20s timeout is gone (raw selectors verified in the probe doc; live
-  MCP call still unverified). `logic_list_tracks` is the last tool still
+  `logic_get_tempo` and `logic_get_key` read the "Tempo" slider and "Key
+  Signature" popup in the toolbar's Transport Display group (Logic 12 has no
+  Control Bar group), the same locator `logic_set_tempo` uses (`329ea53`).
+  Live-verified through MCP on a parked throwaway project: 97/143 BPM,
+  C Major/D Minor; key text is Logic's ("D Minor"). `logic_list_tracks` is the last tool still
   walking `entire contents of front window` and remains slow/at-risk of
   timeout (different UI area, no verified scoped selector yet — deferred).
   `logic_get_bar_position` uses `every text field` (not entire contents) but
